@@ -290,3 +290,153 @@ st.divider()
 st.caption(
     "Customer Churn Prediction | Machine Learning Project"
 )
+
+
+# ============================================================
+# 9. BATCH CUSTOMER CHURN PREDICTION
+# ============================================================
+
+st.divider()
+
+st.header("📂 Batch Customer Churn Prediction")
+
+st.write(
+    "Upload a CSV file containing multiple customer records "
+    "to predict churn for all customers at once."
+)
+
+# Allow the user to upload a CSV file
+uploaded_file = st.file_uploader(
+    "Upload Customer CSV File",
+    type=["csv"],
+    key="batch_customer_file"
+)
+
+if uploaded_file is not None:
+
+    try:
+        # Read uploaded CSV file
+        batch_data = pd.read_csv(uploaded_file)
+
+        st.subheader("Uploaded Customer Data")
+
+        # Display uploaded data
+        st.dataframe(batch_data.head())
+
+        # Remove columns that are not model input features
+        # if they are present in the uploaded file.
+        batch_input = batch_data.drop(
+            columns=["customerID", "Churn"],
+            errors="ignore"
+        ).copy()
+
+        # Expected input columns from the training dataset
+        expected_columns = list(model.feature_names_in_)
+
+        # Check whether required columns are present
+        missing_columns = [
+            column for column in expected_columns
+            if column not in batch_input.columns
+        ]
+
+        if missing_columns:
+
+            st.error(
+                "Your CSV is missing these required columns: "
+                + ", ".join(missing_columns)
+            )
+
+        else:
+
+            # Keep only the columns used during model training
+            batch_input = batch_input[expected_columns]
+
+            # Convert TotalCharges to numeric
+            batch_input["TotalCharges"] = pd.to_numeric(
+                batch_input["TotalCharges"],
+                errors="coerce"
+            )
+
+            # Make predictions for all customers
+            batch_predictions = model.predict(batch_input)
+
+            # Get probability of churn
+            batch_probabilities = model.predict_proba(
+                batch_input
+            )
+
+            # Find the probability column corresponding to class 1
+            churn_class_index = list(model.classes_).index(1)
+
+            churn_probability = (
+                batch_probabilities[:, churn_class_index] * 100
+            )
+
+            # Create results dataframe
+            results = batch_data.copy()
+
+            results["Predicted_Churn"] = [
+                "Yes" if prediction == 1 else "No"
+                for prediction in batch_predictions
+            ]
+
+            results["Churn_Probability"] = churn_probability.round(2)
+
+            # Assign risk categories based on probability
+            results["Risk_Level"] = [
+                "High" if probability >= 70
+                else "Medium" if probability >= 40
+                else "Low"
+                for probability in churn_probability
+            ]
+
+            # Display prediction results
+            st.subheader("Prediction Results")
+
+            st.dataframe(
+                results,
+                use_container_width=True
+            )
+
+            # Display summary metrics
+            total_customers = len(results)
+
+            predicted_churn = int(
+                (batch_predictions == 1).sum()
+            )
+
+            predicted_stay = total_customers - predicted_churn
+
+            high_risk = int(
+                (results["Risk_Level"] == "High").sum()
+            )
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric("Total Customers", total_customers)
+            col2.metric("Likely to Churn", predicted_churn)
+            col3.metric("Likely to Stay", predicted_stay)
+            col4.metric("High Risk", high_risk)
+
+            # Prepare downloadable CSV
+            csv_output = results.to_csv(
+                index=False
+            ).encode("utf-8")
+
+            st.download_button(
+                label="⬇️ Download Prediction Results",
+                data=csv_output,
+                file_name="customer_churn_predictions.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+
+            st.success(
+                "Batch prediction completed successfully!"
+            )
+
+    except Exception as error:
+
+        st.error(
+            f"An error occurred while processing the CSV: {error}"
+        )
