@@ -8,6 +8,7 @@ import streamlit as st
 import pandas as pd
 import joblib
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 # ------------------------------------------------------------
 # 1. PAGE CONFIGURATION
@@ -18,6 +19,289 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+
+
+
+# ==============================
+# DASHBOARD CUSTOM STYLING
+# ==============================
+
+st.markdown("""
+<style>
+
+/* Main dashboard background */
+.stApp {
+    background-color: #F5F7FB;
+}
+
+/* Main content text */
+.stApp,
+.stApp p,
+.stApp label,
+.stApp span,
+.stApp h1,
+.stApp h2,
+.stApp h3 {
+    color: #172554;
+}
+
+/* Main headings */
+h1 {
+    color: #172554 !important;
+    font-weight: 800 !important;
+}
+
+h2, h3 {
+    color: #1E3A8A !important;
+    font-weight: 700 !important;
+}
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #E2E8F0;
+}
+
+/* Metric values */
+[data-testid="stMetricValue"] {
+    color: #172554 !important;
+}
+
+/* Input fields */
+div[data-baseweb="select"] > div {
+    background-color: #FFFFFF !important;
+    color: #172554 !important;
+    border-radius: 8px;
+}
+
+/* Input text */
+input, textarea {
+    color: #172554 !important;
+    background-color: #FFFFFF !important;
+}
+
+/* Buttons */
+.stButton > button {
+    background-color: #2563EB;
+    color: #FFFFFF !important;
+    border-radius: 8px;
+    border: none;
+    padding: 10px 20px;
+    font-weight: 600;
+}
+
+/* Sidebar */
+section[data-testid="stSidebar"] {
+    background-color: #172554;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+}
+
+/* Divider */
+hr {
+    border-color: #CBD5E1;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+# ------------------------------------------------------------
+# SIDEBAR
+# ------------------------------------------------------------
+
+with st.sidebar:
+
+    st.title("📊 ChurnAI")
+
+    st.caption("Customer Intelligence Platform")
+
+    st.divider()
+
+    st.subheader("Project Information")
+
+    st.write("**Project:** Customer Churn Prediction")
+
+    st.write("**Model:** Machine Learning")
+
+    st.write("**Dataset:** IBM Telco Customer Churn")
+
+    st.divider()
+
+    st.subheader("Available Features")
+
+    st.write("👤 Individual Prediction")
+
+    st.write("📂 Batch Prediction")
+
+    st.write("📈 Churn Risk Analysis")
+
+    st.write("🧠 Model Explainability")
+
+    st.divider()
+
+    st.caption("Developed as an AI/ML portfolio project.")
+
+
+# ==========================================
+# CHURN RISK ANALYSIS
+# ==========================================
+
+st.markdown("---")
+st.header("📊 Churn Risk Analysis")
+
+# Load original dataset for analysis
+@st.cache_data
+def load_analysis_data():
+    return pd.read_csv("data/Telco-Customer-Churn.csv")
+
+analysis_df = load_analysis_data()
+
+# Convert TotalCharges into numeric format
+analysis_df["TotalCharges"] = pd.to_numeric(
+    analysis_df["TotalCharges"], errors="coerce"
+)
+
+# Overall churn statistics
+total_customers = len(analysis_df)
+churned_customers = (analysis_df["Churn"] == "Yes").sum()
+retained_customers = (analysis_df["Churn"] == "No").sum()
+churn_rate = (churned_customers / total_customers) * 100
+
+st.subheader("Overall Customer Statistics")
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("Total Customers", f"{total_customers:,}")
+col2.metric("Customers Churned", f"{churned_customers:,}")
+col3.metric("Churn Rate", f"{churn_rate:.2f}%")
+
+st.markdown("---")
+
+# Churn distribution
+st.subheader("1. Overall Churn Distribution")
+
+fig, ax = plt.subplots()
+analysis_df["Churn"].value_counts().reindex(
+    ["No", "Yes"], fill_value=0
+).plot(kind="bar", ax=ax)
+
+ax.set_xlabel("Customer Churn")
+ax.set_ylabel("Number of Customers")
+ax.set_title("Customer Churn Distribution")
+ax.tick_params(axis="x", rotation=0)
+
+st.pyplot(fig)
+plt.close(fig)
+
+# Churn by contract
+st.subheader("2. Churn by Contract Type")
+
+contract_data = pd.crosstab(
+    analysis_df["Contract"],
+    analysis_df["Churn"]
+)
+
+fig, ax = plt.subplots()
+contract_data.plot(kind="bar", ax=ax)
+
+ax.set_xlabel("Contract Type")
+ax.set_ylabel("Number of Customers")
+ax.set_title("Churn by Contract Type")
+ax.tick_params(axis="x", rotation=0)
+ax.legend(title="Churn")
+
+st.pyplot(fig)
+plt.close(fig)
+
+# Churn by tenure
+st.subheader("3. Churn by Customer Tenure")
+
+fig, ax = plt.subplots()
+
+analysis_df.boxplot(
+    column="tenure",
+    by="Churn",
+    ax=ax
+)
+
+ax.set_title("Customer Tenure vs Churn")
+ax.set_xlabel("Churn")
+ax.set_ylabel("Tenure (Months)")
+fig.suptitle("")
+
+st.pyplot(fig)
+plt.close(fig)
+
+# Churn by payment method
+st.subheader("4. Churn by Payment Method")
+
+payment_data = pd.crosstab(
+    analysis_df["PaymentMethod"],
+    analysis_df["Churn"]
+)
+
+fig, ax = plt.subplots()
+payment_data.plot(kind="bar", ax=ax)
+
+ax.set_xlabel("Payment Method")
+ax.set_ylabel("Number of Customers")
+ax.set_title("Churn by Payment Method")
+ax.tick_params(axis="x", rotation=30)
+ax.legend(title="Churn")
+
+st.pyplot(fig)
+plt.close(fig)
+
+# Churn by internet service
+st.subheader("5. Churn by Internet Service")
+
+internet_data = pd.crosstab(
+    analysis_df["InternetService"],
+    analysis_df["Churn"]
+)
+
+fig, ax = plt.subplots()
+internet_data.plot(kind="bar", ax=ax)
+
+ax.set_xlabel("Internet Service")
+ax.set_ylabel("Number of Customers")
+ax.set_title("Churn by Internet Service")
+ax.tick_params(axis="x", rotation=0)
+ax.legend(title="Churn")
+
+st.pyplot(fig)
+plt.close(fig)
+
+# ------------------------------------------------------------
+# DASHBOARD OVERVIEW
+# ------------------------------------------------------------
+
+st.subheader("Dashboard Overview")
+
+metric1, metric2, metric3 = st.columns(3)
+
+with metric1:
+    st.metric(
+        label="Prediction Type",
+        value="Individual + Batch"
+    )
+
+with metric2:
+    st.metric(
+        label="ML Application",
+        value="Classification"
+    )
+
+with metric3:
+    st.metric(
+        label="Output",
+        value="Churn Probability"
+    )
+
 
 # ------------------------------------------------------------
 # 2. LOAD TRAINED MODEL
